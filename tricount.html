@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Tricount – Redesign</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @font-face {
+      font-family: 'Chunk';
+      src: url('./fonts/chunk.otf') format('opentype'), url('./fonts/chunk.ttf') format('truetype');
+      font-weight: normal; font-style: normal;
+    }
+    @font-face {
+      font-family: 'DxLactos';
+      src: url('./fonts/DxLactos-Regular-free-personal-use.otf') format('opentype');
+      font-weight: normal; font-style: normal;
+    }
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: #1a1612; min-height: 100vh; }
+    body { display: flex; justify-content: center; align-items: flex-start; font-family: 'Inter', sans-serif; }
+    #root { width: 390px; min-height: 100vh; position: relative; background: #FAF7F2; overflow: hidden; }
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; -ms-overflow-style: none; }
+
+    @keyframes fadeSlideUp { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes expandIn { from { opacity:0; transform:scale(0.96); } to { opacity:1; transform:scale(1); } }
+    @keyframes slideUpFull { from { opacity:0; transform:translateY(60px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes scanPulse { 0%,100% { opacity:0.5; transform:scale(1); } 50% { opacity:1; transform:scale(1.01); } }
+    @keyframes scanLine { 0% { top:0; opacity:0; } 10% { opacity:1; } 90% { opacity:1; } 100% { top:calc(100% - 3px); opacity:0; } }
+    @keyframes scanGlow { 0% { box-shadow:0 0 0 0 rgba(15,129,255,0); } 50% { box-shadow:0 0 40px 8px rgba(15,129,255,0.25); } 100% { box-shadow:0 0 0 0 rgba(15,129,255,0); } }
+    @keyframes cornerPulse { 0%,100% { opacity:0.4; } 50% { opacity:1; } }
+    @keyframes storyProgress { from { width:0; } to { width:100%; } }
+    .anim-fadeSlideUp { animation: fadeSlideUp 0.45s cubic-bezier(0.16,1,0.3,1) both; }
+    .anim-expandIn { animation: expandIn 0.42s cubic-bezier(0.16,1,0.3,1) both; }
+    .anim-slideUpFull { animation: slideUpFull 0.55s cubic-bezier(0.16,1,0.3,1) both; }
+    .anim-fadeIn { animation: fadeIn 0.35s ease both; }
+    .scan-frame-pulse { animation: scanPulse 2.5s ease-in-out infinite; }
+    .scan-line-move { animation: scanLine 1.5s ease-in-out forwards; }
+    .scan-glow { animation: scanGlow 1.5s ease-in-out; }
+    .corner-pulse { animation: cornerPulse 2.5s ease-in-out infinite; }
+    .receipt-shimmer { background: rgba(15,129,255,0.04); animation: scanPulse 1.5s ease-in-out infinite; }
+    .card-interactive { transition: transform 0.18s ease, box-shadow 0.18s ease; cursor: pointer; }
+    .card-interactive:active { transform: scale(0.965) translateY(2px) !important; box-shadow: 0 4px 16px rgba(0,0,0,0.12) !important; }
+    .font-display { font-family: 'Chunk', Georgia, serif; }
+    .font-amount { font-family: 'DxLactos', Georgia, serif; }
+    .font-sans { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    /* ─── Palette ─── */
+    const C = {
+      primary:'#0F81FF', offwhite:'#FAF7F2', forest:'#2C4A3E',
+      charcoal:'#2D2D2D', stone:'#9B8B79', border:'#E8DDD0',
+      card:'#FFFFFF', rust:'#C9634A', navGray:'#646464',
+      navDark:'#343330', navy:'#001C3C',
+    };
+
+    /* ─── Data ─── */
+    const GROUPS = [
+      {
+        id:'biarritz', name:'Biarritz week-end',
+        subtitle:'4 people · Feb 2026', members:4,
+        avatars:['M','L','T','C'], totalSpent:342.50,
+        lastActivity:'2 days ago', color:'#0F81FF',
+        image:'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=200&fit=crop',
+        settled:false,
+        expenses:[
+          { date:'Feb 15', items:[
+            { id:1, name:'Hotel & Spa', amount:120.00, payer:'Marie', icon:'🏨', category:'accommodation' },
+            { id:2, name:'Seafood dinner', amount:87.50, payer:'Lucas', icon:'🍽️', category:'restaurants' },
+          ]},
+          { date:'Feb 14', items:[
+            { id:3, name:'Surf lessons', amount:65.00, payer:'Thomas', icon:'🏄', category:'activities' },
+            { id:4, name:'Beach bar', amount:42.00, payer:'Camille', icon:'🍹', category:'restaurants' },
+            { id:5, name:'Groceries', amount:28.00, payer:'Marie', icon:'🛒', category:'groceries' },
+          ]},
+        ],
+      },
+      {
+        id:'appart', name:'Apartment share Rue de Rivoli',
+        subtitle:'3 people · Oct 2024', members:3,
+        avatars:['A','N','S'], totalSpent:1240.00,
+        lastActivity:'1 week ago', color:'#9B5C30',
+        image:'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=400&h=200&fit=crop',
+        settled:true,
+        expenses:[
+          { date:'Oct 28', items:[
+            { id:10, name:'Monthly rent', amount:450.00, payer:'Amina', icon:'🏠', category:'rent' },
+            { id:11, name:'Electricity bill', amount:85.00, payer:'Nicolas', icon:'⚡', category:'bills' },
+          ]},
+          { date:'Oct 15', items:[
+            { id:12, name:'Groceries run', amount:120.00, payer:'Steven', icon:'🛒', category:'groceries' },
+            { id:13, name:'Internet', amount:35.00, payer:'Nicolas', icon:'📡', category:'bills' },
+            { id:14, name:'Monthly rent', amount:450.00, payer:'Amina', icon:'🏠', category:'rent' },
+            { id:15, name:'House party', amount:100.00, payer:'Steven', icon:'🎉', category:'restaurants' },
+          ]},
+        ],
+      },
+    ];
+
+    const BALANCES = [
+      { name:'Marie', avatar:'M', amount:+84.40, owes:false },
+      { name:'Lucas', avatar:'L', amount:+15.20, owes:false },
+      { name:'Thomas', avatar:'T', amount:-47.30, owes:true },
+      { name:'Camille', avatar:'C', amount:-22.10, owes:true },
+      { name:'You', avatar:'V', amount:-30.20, owes:true },
+    ];
+
+    const MEMBERS_LIST = [
+      { initial:'M', name:'Marie' },
+      { initial:'L', name:'Lucas' },
+      { initial:'T', name:'Thomas' },
+      { initial:'C', name:'Camille' },
+      { initial:'V', name:'You' },
+    ];
+
+    /* ─── Story Slides Data Generator ─── */
+    function generateStorySlides(group) {
+      // Aggregate expenses by category
+      const cats = {};
+      let totalAll = 0;
+      const allItems = [];
+      group.expenses.forEach(d => d.items.forEach(item => {
+        const cat = item.category || 'other';
+        if (!cats[cat]) cats[cat] = { total:0, items:[], emoji:'📦' };
+        cats[cat].total += item.amount;
+        cats[cat].items.push(item);
+        totalAll += item.amount;
+        allItems.push(item);
+      }));
+
+      const categoryMeta = {
+        restaurants: { emoji:'🍝', label:'restaurants', quip:'Turns out solving world hunger\nis expensive. Even at your scale.' },
+        accommodation: { emoji:'🏨', label:'accommodation', quip:'Sleep is for the weak.\nBut nice sheets? That\'s for kings.' },
+        activities: { emoji:'🏄', label:'activities', quip:'Making memories is free.\nThe activities? Not so much.' },
+        groceries: { emoji:'🛒', label:'groceries', quip:'You shopped like you were\nfeeding a small village.' },
+        rent: { emoji:'🏠', label:'rent', quip:'Ah yes, the joy of paying\nsomeone else\'s mortgage.' },
+        bills: { emoji:'⚡', label:'bills', quip:'Keeping the lights on\nis apparently a group sport.' },
+        other: { emoji:'📦', label:'other stuff', quip:'Miscellaneous spending.\nThe mystery category.' },
+      };
+
+      // Build slides
+      const slides = [];
+
+      // Intro slide
+      slides.push({
+        type:'intro',
+        bg:C.navy,
+        title: group.name,
+        subtitle: `${group.members} people · ${group.subtitle.split('·')[1]?.trim() || ''}`,
+        totalAmount: totalAll,
+      });
+
+      // Category slides
+      Object.entries(cats).sort((a,b) => b[1].total - a[1].total).forEach(([cat, data]) => {
+        const meta = categoryMeta[cat] || categoryMeta.other;
+        slides.push({
+          type:'category',
+          bg:C.navy,
+          emoji: meta.emoji,
+          amount: data.total,
+          label: `in ${meta.label}`,
+          quip: meta.quip,
+          photos: [
+            `https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=200&h=200&fit=crop`,
+            `https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=200&h=200&fit=crop`,
+            `https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=200&h=200&fit=crop`,
+          ],
+        });
+      });
+
+      // MVP slide
+      const payerTotals = {};
+      allItems.forEach(item => {
+        payerTotals[item.payer] = (payerTotals[item.payer] || 0) + item.amount;
+      });
+      const mvp = Object.entries(payerTotals).sort((a,b) => b[1] - a[1])[0];
+
+      slides.push({
+        type:'mvp',
+        bg:C.navy,
+        name: mvp[0],
+        amount: mvp[1],
+        quip: `${mvp[0]} carried the wallet.\nEveryone else carried the vibes.`,
+      });
+
+      // Outro slide
+      slides.push({
+        type:'outro',
+        bg:C.offwhite,
+      });
+
+      return slides;
+    }
+
+    /* ─── Helpers ─── */
+    const eur = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €';
+
+    /* ─── SVG Icons ─── */
+    const IconUsers = ({ color = C.navDark }) => (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M15.42 18.34C15.49 18.45 15.53 18.58 15.54 18.72C15.55 18.85 15.51 18.99 15.45 19.11C15.39 19.23 15.29 19.33 15.17 19.39C15.06 19.46 14.93 19.5 14.79 19.5H.96C.82 19.5.69 19.46.58 19.39.46 19.33.36 19.23.3 19.11.24 18.99.2 18.85.21 18.72.22 18.58.26 18.45.33 18.34 1.39 16.72 2.94 15.48 4.76 14.81 3.75 14.14 2.99 13.16 2.58 12.02 2.17 10.89 2.14 9.65 2.49 8.49 2.84 7.34 3.55 6.33 4.52 5.61 5.49 4.89 6.67 4.5 7.88 4.5 9.08 4.5 10.26 4.89 11.23 5.61 12.2 6.33 12.91 7.34 13.26 8.49 13.61 9.65 13.58 10.89 13.17 12.02 12.76 13.16 12 14.14 10.99 14.81 12.81 15.48 14.36 16.72 15.42 18.34Z" fill={color}/>
+      </svg>
+    );
+    const IconPulse = ({ color = C.navDark }) => (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M2.25 12H5.25L9 3.75L15 19.5L18.75 12H21.75" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    );
+    const IconUserCircle = ({ color = C.navDark }) => (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M16.13 11.25C16.13 12.07 15.88 12.86 15.43 13.54 14.98 14.22 14.33 14.75 13.58 15.06 12.82 15.37 12 15.45 11.2 15.3 10.4 15.14 9.66 14.74 9.08 14.17 8.51 13.59 8.11 12.85 7.95 12.05 7.8 11.25 7.88 10.43 8.19 9.67 8.5 8.92 9.03 8.27 9.71 7.82 10.39 7.37 11.18 7.13 12 7.13 13.09 7.13 14.14 7.56 14.92 8.33 15.69 9.11 16.12 10.16 16.13 11.25ZM21.75 12C21.75 13.93 21.18 15.81 20.11 17.42 19.04 19.02 17.51 20.27 15.73 21.01 13.95 21.75 11.99 21.94 10.1 21.56 8.21 21.19 6.47 20.26 5.11 18.89 3.74 17.53 2.81 15.79 2.44 13.9 2.06 12.01 2.25 10.05 2.99 8.27 3.73 6.49 4.98 4.96 6.58 3.89 8.19 2.82 10.07 2.25 12 2.25 14.59 2.25 17.06 3.28 18.89 5.11 20.72 6.94 21.75 9.41 21.75 12Z" fill={color}/>
+      </svg>
+    );
+
+    /* ─── Add Button ─── */
+    const AddButton = ({ onClick }) => (
+      <button onClick={onClick} style={{ background:'none', border:'none', cursor:'pointer', padding:0, position:'relative', top:-16 }}>
+        <svg width="58" height="56" viewBox="0 0 58 56" fill="none" style={{ filter:'drop-shadow(0 4px 20px rgba(15,129,255,0.25))' }}>
+          <path d="M29.1 0C46.4 0 58.3 10.4 58.3 28C58.3 45.7 46.4 56 29.1 56C11.8 56 0 45.7 0 28C0 10.4 11.8 0 29.1 0Z" fill={C.primary}/>
+          <circle cx="29.1" cy="18.7" r="4.7" fill="white"/><rect x="16.1" y="24.8" width="26.1" height="6.4" fill="white"/><circle cx="29.1" cy="37.6" r="4.7" fill="white"/>
+        </svg>
+      </button>
+    );
+
+    /* ─── BottomNav ─── */
+    function BottomNav({ active = 'groups', onTabChange, onAdd }) {
+      const tabs = [
+        { id:'groups', label:'Groups', icon:(a) => <IconUsers color={a ? C.navDark : C.navGray} /> },
+        { id:'activity', label:'Activity', icon:(a) => <IconPulse color={a ? C.navDark : C.navGray} /> },
+        { id:'add', isCenter:true },
+        { id:'request', label:'Request', icon:(a) => <IconPulse color={a ? C.navDark : C.navGray} /> },
+        { id:'profile', label:'Profile', icon:(a) => <IconUserCircle color={a ? C.navDark : C.navGray} /> },
+      ];
+      return (
+        <div style={{ position:'fixed', bottom:0, left:'50%', transform:'translateX(-50%)', width:390, background:C.card, zIndex:100 }}>
+          <div style={{ display:'flex', justifyContent:'space-around', alignItems:'flex-start', height:76 }}>
+            {tabs.map(t => {
+              if (t.isCenter) return (
+                <div key={t.id} style={{ display:'flex', flexDirection:'column', alignItems:'center', width:78 }}>
+                  <AddButton onClick={onAdd} />
+                  <span className="font-sans" style={{ fontSize:12, color:C.navGray, marginTop:-8 }}>Add</span>
+                </div>
+              );
+              const isActive = active === t.id;
+              return (
+                <button key={t.id} onClick={() => onTabChange?.(t.id)} style={{
+                  display:'flex', flexDirection:'column', alignItems:'center', gap:8,
+                  background:'none', border:'none', padding:'16px 0 0', cursor:'pointer', width:78,
+                }}>
+                  <span>{t.icon(isActive)}</span>
+                  <span className="font-sans" style={{ fontSize:12, color: isActive ? '#231F20' : C.navGray }}>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ height:34, background:C.card, display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <div style={{ width:134, height:5, borderRadius:100, background:'#E8E8E7' }} />
+          </div>
+        </div>
+      );
+    }
+
+    function TricountTitle({ size = 22, color = C.charcoal }) {
+      return <span className="font-display" style={{ fontSize:size, color, lineHeight:1 }}>Tricount</span>;
+    }
+
+    /* ─── HomeScreen ─── */
+    function HomeScreen({ onGroupSelect, onCreateGroup, onTabChange, groups = GROUPS }) {
+      return (
+        <div style={{ minHeight:'100vh', background:C.offwhite, display:'flex', flexDirection:'column' }}>
+          <div style={{ height:18 }} />
+          <div className="anim-fadeSlideUp" style={{ padding:'0 20px 4px', height:60, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+            <TricountTitle size={22} color={C.charcoal} />
+            <div style={{ width:36, height:36, borderRadius:'50%', background:C.forest, backgroundImage:'url(https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=72&h=72&fit=crop&crop=face)', backgroundSize:'cover', border:'2px solid white', boxShadow:'0 2px 8px rgba(0,0,0,0.15)' }} />
+          </div>
+          <div style={{ padding:'32px 16px 0' }} className="anim-fadeSlideUp">
+            <p className="font-sans" style={{ fontSize:24, fontWeight:600, color:C.stone, marginBottom:12 }}>Hello Steven 👋</p>
+            <h1 className="font-display" style={{ fontSize:32, color:C.charcoal, margin:0 }}>Groups</h1>
+          </div>
+          <div style={{ flex:1, overflowY:'auto', padding:'24px 16px 0', paddingBottom:130 }}>
+            <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+              {groups.map((g, i) => (
+                <div key={g.id} className="anim-fadeSlideUp" style={{ animationDelay:`${i*0.08}s` }}>
+                  <GroupCard group={g} onTap={() => onGroupSelect(g)} />
+                </div>
+              ))}
+              <button onClick={onCreateGroup} className="font-sans" style={{
+                width:'100%', height:92, borderRadius:16, border:'1px dashed #0F81FF',
+                background:'transparent', display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+                color:C.primary, fontSize:16, fontWeight:700, cursor:'pointer',
+              }}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2.5V13.5M2.5 8H13.5" stroke={C.primary} strokeWidth="2" strokeLinecap="round"/></svg>
+                Create new group
+              </button>
+            </div>
+          </div>
+          <BottomNav active="groups" onTabChange={onTabChange} onAdd={onCreateGroup} />
+        </div>
+      );
+    }
+
+    function GroupCard({ group, onTap }) {
+      const isLong = group.name.length > 25;
+      return (
+        <div className="card-interactive" onClick={onTap} style={{ position:'relative', borderRadius:16, overflow:'hidden', height: isLong ? 202 : 173 }}>
+          {group.image && <div style={{ position:'absolute', inset:0, backgroundImage:`url(${group.image})`, backgroundSize:'cover', backgroundPosition:'center' }} />}
+          <div style={{ position:'absolute', inset:0, background:group.color, opacity:0.8 }} />
+          <div style={{ position:'relative', zIndex:1, padding:24, height:'100%', display:'flex', flexDirection:'column', justifyContent:'space-between' }}>
+            <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
+              <p className="font-amount" style={{ fontSize:32, color:'white', margin:0, lineHeight:1.1 }}>{eur(group.totalSpent)}</p>
+              <h2 className="font-sans" style={{ fontSize:24, fontWeight:700, color:'white', margin:0, lineHeight:1.2 }}>{group.name}</h2>
+            </div>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+              <p className="font-sans" style={{ fontSize:13, fontWeight:700, color:'white', opacity:0.8, margin:0 }}>{group.subtitle}</p>
+              <div style={{ display:'flex' }}>
+                {group.avatars.slice(0, 4).map((a, i) => (
+                  <div key={i} style={{ width:32, height:32, borderRadius:'50%', border:'2px solid rgba(255,255,255,0.8)', background:'rgba(255,255,255,0.3)', backdropFilter:'blur(6px)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:'white', marginLeft:i===0?0:-8, zIndex:4-i, position:'relative', backgroundImage:`url(https://i.pravatar.cc/64?img=${10+i})`, backgroundSize:'cover' }} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ─── GroupDetailScreen ─── */
+    function GroupDetailScreen({ group, onBack, onStory, onScanReceipt }) {
+      const [tab, setTab] = useState('expenses');
+      const allExpenses = group.expenses || [];
+
+      return (
+        <div className="anim-expandIn" style={{ minHeight:'100vh', background:C.offwhite, display:'flex', flexDirection:'column' }}>
+          {/* Hero */}
+          <div style={{ position:'relative', height:220, flexShrink:0, overflow:'hidden' }}>
+            {group.image && <div style={{ position:'absolute', inset:0, backgroundImage:`url(${group.image})`, backgroundSize:'cover', backgroundPosition:'center' }} />}
+            <div style={{ position:'absolute', inset:0, background:group.color, opacity:0.85 }} />
+            <div style={{ position:'absolute', top:56, left:'50%', transform:'translateX(-50%)', opacity:0.7 }}><TricountTitle size={26} color="white" /></div>
+            <button onClick={onBack} style={{ position:'absolute', top:54, left:20, width:38, height:38, borderRadius:'50%', background:'rgba(255,255,255,0.2)', backdropFilter:'blur(8px)', border:'1px solid rgba(255,255,255,0.25)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:'white' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button style={{ position:'absolute', top:54, right:20, width:38, height:38, borderRadius:'50%', background:'rgba(255,255,255,0.2)', backdropFilter:'blur(8px)', border:'1px solid rgba(255,255,255,0.25)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:'white' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
+            </button>
+            <div style={{ position:'absolute', bottom:22, left:22, right:22 }}>
+              <p className="font-sans" style={{ fontSize:11, color:'rgba(255,255,255,0.6)', marginBottom:3 }}>{group.subtitle}</p>
+              <h1 className="font-sans" style={{ fontSize:24, fontWeight:700, color:'white', margin:'0 0 4px', lineHeight:1.2 }}>{group.name}</h1>
+              <p className="font-sans" style={{ fontSize:12, color:'rgba(255,255,255,0.6)' }}>{eur(group.totalSpent)} · {group.members} people</p>
+            </div>
+          </div>
+
+          {/* Tab bar */}
+          <div style={{ display:'flex', borderBottom:`1px solid ${C.border}`, background:C.offwhite, flexShrink:0 }}>
+            {[{id:'expenses',label:'Expenses'},{id:'balances',label:'Balances'},{id:'moments',label:'Moments'}].map(t => (
+              <button key={t.id} onClick={() => setTab(t.id)} className="font-sans" style={{
+                flex:1, padding:'14px 0', fontSize:13, fontWeight:500, background:'none', border:'none', cursor:'pointer',
+                color: tab===t.id ? C.charcoal : C.stone,
+                borderBottom: tab===t.id ? `2px solid ${C.primary}` : '2px solid transparent', marginBottom:-1,
+              }}>{t.label}</button>
+            ))}
+          </div>
+
+          {/* Content */}
+          <div style={{ flex:1, overflowY:'auto', paddingBottom:100 }}>
+            {tab === 'expenses' && <ExpensesTab expenses={allExpenses} onScanReceipt={onScanReceipt} />}
+            {tab === 'balances' && <BalancesTab />}
+            {tab === 'moments' && <MomentsTab group={group} onStory={onStory} />}
+          </div>
+
+          {/* Sticky story CTA */}
+          <div style={{ position:'fixed', bottom:24, left:'50%', transform:'translateX(-50%)', width:354, zIndex:50 }}>
+            <button onClick={onStory} className="font-sans" style={{
+              width:'100%', padding:'16px 24px', borderRadius:18, background:C.primary,
+              color:'white', fontSize:15, fontWeight:600, border:'none', cursor:'pointer',
+              boxShadow:'0 8px 28px rgba(15,129,255,0.45)',
+              display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+            }}>
+              <span>✨</span> Generate Trip Story
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    function ExpensesTab({ expenses, onScanReceipt }) {
+      return (
+        <div style={{ padding:'16px 18px' }}>
+          {expenses.map(({ date, items }) => (
+            <div key={date} style={{ marginBottom:24 }}>
+              <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:10 }}>
+                <div style={{ flex:1, height:1, background:C.border }} />
+                <span className="font-sans" style={{ fontSize:10, fontWeight:600, letterSpacing:'0.1em', textTransform:'uppercase', color:C.stone }}>{date}</span>
+                <div style={{ flex:1, height:1, background:C.border }} />
+              </div>
+              <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                {items.map(item => (
+                  <div key={item.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 14px', background:C.card, borderRadius:16, boxShadow:'0 2px 10px rgba(0,0,0,0.05)' }}>
+                    <div style={{ width:40, height:40, borderRadius:12, background:C.offwhite, display:'flex', alignItems:'center', justifyContent:'center', fontSize:20, flexShrink:0 }}>{item.icon}</div>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <p className="font-sans" style={{ fontSize:14, fontWeight:500, color:C.charcoal, margin:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{item.name}</p>
+                      <p className="font-sans" style={{ fontSize:11, color:C.stone, margin:'2px 0 0' }}>Paid by <strong>{item.payer}</strong></p>
+                    </div>
+                    <p className="font-sans" style={{ fontSize:15, fontWeight:700, color:C.charcoal, flexShrink:0 }}>{eur(item.amount)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <button onClick={onScanReceipt} className="font-sans" style={{
+            width:'100%', padding:16, borderRadius:16, background:`${C.primary}0D`,
+            border:`1.5px solid ${C.primary}33`, color:C.charcoal, fontSize:13, fontWeight:600, cursor:'pointer',
+            display:'flex', alignItems:'center', justifyContent:'center', gap:10,
+          }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.primary} strokeWidth="2" strokeLinecap="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+            </svg>
+            AI Receipt Scanner
+          </button>
+        </div>
+      );
+    }
+
+    function BalancesTab() {
+      return (
+        <div style={{ padding:'16px 18px' }}>
+          <p className="font-sans" style={{ fontSize:12, color:C.stone, marginBottom:14 }}>Who owes whom</p>
+          <div style={{ display:'flex', flexDirection:'column', gap:8, marginBottom:20 }}>
+            {BALANCES.map(p => (
+              <div key={p.name} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 14px', background:C.card, borderRadius:16, boxShadow:'0 2px 10px rgba(0,0,0,0.05)' }}>
+                <div style={{ width:40, height:40, borderRadius:'50%', background: p.owes ? C.rust : C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:700, color:'white', flexShrink:0 }}>{p.avatar}</div>
+                <div style={{ flex:1 }}>
+                  <p className="font-sans" style={{ fontSize:14, fontWeight:500, color:C.charcoal, margin:0 }}>{p.name}</p>
+                  <p className="font-sans" style={{ fontSize:11, color:C.stone, margin:'2px 0 0' }}>{p.owes ? 'owes money' : 'gets back'}</p>
+                </div>
+                <p className="font-sans" style={{ fontSize:15, fontWeight:700, color: p.owes ? C.rust : C.primary }}>
+                  {p.amount > 0 ? '+' : ''}{eur(Math.abs(p.amount))}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div style={{ padding:20, borderRadius:20, background:C.primary }}>
+            <p className="font-sans" style={{ fontSize:10, fontWeight:600, letterSpacing:'0.1em', textTransform:'uppercase', color:'rgba(255,255,255,0.5)', marginBottom:6 }}>Summary</p>
+            <p className="font-display" style={{ fontSize:20, color:'white', marginBottom:4 }}>2 transfers needed</p>
+            <p className="font-sans" style={{ fontSize:12, color:'rgba(255,255,255,0.55)' }}>to settle the group entirely</p>
+          </div>
+        </div>
+      );
+    }
+
+    /* ─── MomentsTab (expense-based cards with photo upload) ─── */
+    function MomentsTab({ group, onStory }) {
+      const [photos, setPhotos] = useState({});
+      const fileInputRef = useRef(null);
+      const [activeCard, setActiveCard] = useState(null);
+
+      // Generate moment cards from expenses
+      const allItems = [];
+      group.expenses?.forEach(d => d.items.forEach(item => allItems.push({...item, date:d.date})));
+
+      const momentPhotos = [
+        'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=300&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=300&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1530789253388-582c481c54b0?w=300&h=200&fit=crop',
+      ];
+
+      const handlePhotoClick = (itemId) => {
+        setActiveCard(itemId);
+        fileInputRef.current?.click();
+      };
+
+      const handleFileChange = (e) => {
+        const file = e.target.files?.[0];
+        if (file && activeCard) {
+          const url = URL.createObjectURL(file);
+          setPhotos(prev => ({...prev, [activeCard]: url}));
+        }
+        e.target.value = '';
+      };
+
+      return (
+        <div style={{ padding:'16px 18px' }}>
+          <input ref={fileInputRef} type="file" accept="image/*" style={{ display:'none' }} onChange={handleFileChange} />
+          <p className="font-sans" style={{ fontSize:12, color:C.stone, marginBottom:14 }}>Moments that mattered</p>
+
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:12 }}>
+            {allItems.map((item, i) => {
+              const hasPhoto = photos[item.id];
+              const fallbackPhoto = momentPhotos[i % momentPhotos.length];
+              return (
+                <div key={item.id} onClick={() => handlePhotoClick(item.id)} style={{
+                  position:'relative', borderRadius:18, overflow:'hidden', cursor:'pointer',
+                  height: i % 3 === 0 ? 185 : 140,
+                }}>
+                  {/* Photo background */}
+                  <div style={{
+                    position:'absolute', inset:0,
+                    backgroundImage: `url(${hasPhoto || fallbackPhoto})`,
+                    backgroundSize:'cover', backgroundPosition:'center',
+                  }} />
+                  {/* Overlay */}
+                  <div style={{ position:'absolute', inset:0, background:'rgba(0,0,0,0.35)' }} />
+                  {/* Content */}
+                  <div style={{ position:'absolute', inset:0, display:'flex', flexDirection:'column', justifyContent:'flex-end', padding:14 }}>
+                    <span style={{ fontSize:22, marginBottom:4 }}>{item.icon}</span>
+                    <p className="font-sans" style={{ fontSize:12, fontWeight:600, color:'white', margin:0, lineHeight:1.3 }}>{item.name}</p>
+                    <p className="font-amount" style={{ fontSize:16, color:'white', margin:'2px 0 0', opacity:0.9 }}>{eur(item.amount)}</p>
+                  </div>
+                  {/* Add photo icon */}
+                  <div style={{ position:'absolute', top:10, right:10, width:28, height:28, borderRadius:'50%', background:'rgba(255,255,255,0.25)', backdropFilter:'blur(4px)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                    {hasPhoto ? (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    ) : (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    /* ─── StoryScreen (Instagram-style stories) ─── */
+    function StoryScreen({ group, onClose }) {
+      const slides = generateStorySlides(group);
+      const [current, setCurrent] = useState(0);
+      const [progress, setProgress] = useState(0);
+      const timerRef = useRef(null);
+      const SLIDE_DURATION = 5000;
+
+      useEffect(() => {
+        const start = Date.now();
+        const tick = () => {
+          const elapsed = Date.now() - start;
+          const pct = Math.min(elapsed / SLIDE_DURATION * 100, 100);
+          setProgress(pct);
+          if (pct >= 100) {
+            if (current < slides.length - 1) { setCurrent(c => c + 1); }
+            else { onClose(); }
+            return;
+          }
+          timerRef.current = requestAnimationFrame(tick);
+        };
+        timerRef.current = requestAnimationFrame(tick);
+        return () => { if (timerRef.current) cancelAnimationFrame(timerRef.current); };
+      }, [current]);
+
+      const goNext = () => { if (current < slides.length - 1) { setCurrent(c => c+1); setProgress(0); } else onClose(); };
+      const goPrev = () => { if (current > 0) { setCurrent(c => c-1); setProgress(0); } };
+
+      const slide = slides[current];
+
+      const storyPhotos = [
+        'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=300&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=300&h=200&fit=crop',
+        'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&h=200&fit=crop',
+      ];
+
+      return (
+        <div style={{ position:'fixed', inset:0, zIndex:500, background:slide.bg || C.navy, display:'flex', flexDirection:'column', overflow:'hidden' }}>
+          {/* Progress bars */}
+          <div style={{ position:'absolute', top:16, left:16, right:16, display:'flex', gap:4, zIndex:10 }}>
+            {slides.map((_, i) => (
+              <div key={i} style={{ flex:1, height:3, borderRadius:2, background: slide.type === 'outro' ? '#E8DDD0' : 'rgba(255,255,255,0.25)', overflow:'hidden' }}>
+                <div style={{
+                  height:'100%', borderRadius:2,
+                  background: slide.type === 'outro' ? C.charcoal : 'white',
+                  width: i < current ? '100%' : i === current ? `${progress}%` : '0%',
+                  transition: i < current ? 'none' : 'width 0.1s linear',
+                }} />
+              </div>
+            ))}
+          </div>
+
+          {/* Top controls */}
+          <div style={{ position:'absolute', top:16, right:16, display:'flex', gap:8, zIndex:10 }}>
+            <button style={{ width:32, height:32, borderRadius:'50%', background: slide.type === 'outro' ? '#E8E8E7' : 'rgba(255,255,255,0.15)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={slide.type === 'outro' ? C.charcoal : 'white'} strokeWidth="2" strokeLinecap="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <button style={{ width:32, height:32, borderRadius:'50%', background: slide.type === 'outro' ? '#E8E8E7' : 'rgba(255,255,255,0.15)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={slide.type === 'outro' ? C.charcoal : 'white'} strokeWidth="2" strokeLinecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </button>
+            <button onClick={onClose} style={{ width:32, height:32, borderRadius:'50%', background: slide.type === 'outro' ? '#E8E8E7' : 'rgba(255,255,255,0.15)', border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={slide.type === 'outro' ? C.charcoal : 'white'} strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          {/* Tap zones */}
+          <div onClick={goPrev} style={{ position:'absolute', top:0, left:0, width:'30%', height:'100%', zIndex:5 }} />
+          <div onClick={goNext} style={{ position:'absolute', top:0, right:0, width:'70%', height:'100%', zIndex:5 }} />
+
+          {/* Slide content */}
+          <div className="anim-fadeIn" key={current} style={{ flex:1, display:'flex', flexDirection:'column', justifyContent:'center', alignItems:'center', padding:'60px 24px 40px' }}>
+
+            {/* INTRO */}
+            {slide.type === 'intro' && (
+              <div style={{ textAlign:'center' }}>
+                <p className="font-sans" style={{ fontSize:13, fontWeight:600, color:'rgba(255,255,255,0.5)', letterSpacing:'0.1em', textTransform:'uppercase', marginBottom:24 }}>Trip Recap</p>
+                <h1 className="font-display" style={{ fontSize:42, color:'white', lineHeight:1.1, marginBottom:12 }}>{slide.title}</h1>
+                <p className="font-sans" style={{ fontSize:14, color:'rgba(255,255,255,0.6)', marginBottom:32 }}>{slide.subtitle}</p>
+                <p className="font-amount" style={{ fontSize:56, color:C.primary, margin:0 }}>{eur(slide.totalAmount)}</p>
+                <p className="font-sans" style={{ fontSize:14, color:'rgba(255,255,255,0.5)', marginTop:8 }}>spent together</p>
+              </div>
+            )}
+
+            {/* CATEGORY */}
+            {slide.type === 'category' && (
+              <>
+                {/* Top photo row */}
+                <div style={{ display:'flex', gap:8, marginBottom:40, width:'100%', justifyContent:'center' }}>
+                  {slide.photos.map((p, i) => (
+                    <div key={i} style={{
+                      width:i===1?160:80, height:140, borderRadius:12, overflow:'hidden',
+                      backgroundImage:`url(${p})`, backgroundSize:'cover', backgroundPosition:'center',
+                      border:'3px solid rgba(255,255,255,0.15)',
+                    }} />
+                  ))}
+                </div>
+                {/* Center content */}
+                <div style={{ textAlign:'center', marginBottom:40 }}>
+                  <div style={{ width:48, height:48, borderRadius:'50%', background:'rgba(255,255,255,0.1)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:24, margin:'0 auto 16px' }}>{slide.emoji}</div>
+                  <p className="font-amount" style={{ fontSize:64, color:'white', margin:0, lineHeight:1 }}>{eur(slide.amount)}</p>
+                  <p className="font-display" style={{ fontSize:40, color:'white', margin:'4px 0 16px', lineHeight:1.1 }}>{slide.label}</p>
+                  <p className="font-sans" style={{ fontSize:18, color:'rgba(255,255,255,0.7)', lineHeight:1.5, whiteSpace:'pre-line' }}>{slide.quip}</p>
+                </div>
+                {/* Bottom photo row */}
+                <div style={{ display:'flex', gap:8, width:'100%', justifyContent:'center' }}>
+                  {slide.photos.slice(0, 2).map((p, i) => (
+                    <div key={i} style={{
+                      width:140, height:100, borderRadius:12, overflow:'hidden',
+                      backgroundImage:`url(${p})`, backgroundSize:'cover', backgroundPosition:'center',
+                      border:'3px solid rgba(255,255,255,0.15)',
+                    }} />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* MVP */}
+            {slide.type === 'mvp' && (
+              <div style={{ textAlign:'center' }}>
+                <div style={{ width:80, height:80, borderRadius:'50%', background:C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontSize:32, fontWeight:700, color:'white', margin:'0 auto 20px', fontFamily:'Inter', boxShadow:'0 8px 32px rgba(15,129,255,0.4)' }}>{slide.name[0]}</div>
+                <p className="font-sans" style={{ fontSize:13, fontWeight:600, color:'rgba(255,255,255,0.5)', letterSpacing:'0.1em', textTransform:'uppercase', marginBottom:8 }}>MVP of the trip</p>
+                <h2 className="font-display" style={{ fontSize:36, color:'white', marginBottom:8 }}>{slide.name}</h2>
+                <p className="font-amount" style={{ fontSize:48, color:C.primary, margin:'0 0 20px' }}>{eur(slide.amount)}</p>
+                <p className="font-sans" style={{ fontSize:18, color:'rgba(255,255,255,0.6)', lineHeight:1.5, whiteSpace:'pre-line' }}>{slide.quip}</p>
+              </div>
+            )}
+
+            {/* OUTRO */}
+            {slide.type === 'outro' && (
+              <div style={{ textAlign:'center', flex:1, display:'flex', flexDirection:'column', justifyContent:'center' }}>
+                <div style={{ marginBottom:60 }}>
+                  <h1 className="font-display" style={{ fontSize:48, color:C.primary, lineHeight:1.1, marginBottom:0 }}>Tricount</h1>
+                </div>
+                <div>
+                  <h2 className="font-display" style={{ fontSize:32, color:C.primary, lineHeight:1.2, marginBottom:16 }}>
+                    This time,{'\n'}you didn't just{'\n'}split the costs
+                  </h2>
+                  <p className="font-sans" style={{ fontSize:16, color:C.stone, lineHeight:1.5 }}>
+                    You shared the moments. Your next{'\n'}adventure is already waiting. 🧡
+                  </p>
+                </div>
+                <div style={{ marginTop:60 }}>
+                  <button className="font-sans" style={{
+                    padding:'16px 48px', borderRadius:24, background:C.primary,
+                    color:'white', fontSize:16, fontWeight:600, border:'none', cursor:'pointer',
+                    boxShadow:'0 8px 28px rgba(15,129,255,0.35)',
+                    display:'flex', alignItems:'center', gap:8, margin:'0 auto',
+                  }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                    Share this memory
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    /* ─── ActivityScreen ─── */
+    const ACTIVITY = [
+      { id:1, day:'Today', icon:'🍽️', group:'Biarritz week-end', groupColor:'#0F81FF', action:'Lucas added', name:'Seafood dinner', amount:87.50, time:'14:32' },
+      { id:2, day:'Today', icon:'🏄', group:'Biarritz week-end', groupColor:'#0F81FF', action:'Thomas added', name:'Surf lessons', amount:65.00, time:'11:05' },
+      { id:3, day:'Yesterday', icon:'🎉', group:'Apartment share', groupColor:'#9B5C30', action:'Steven added', name:'House party', amount:100.00, time:'21:47' },
+      { id:4, day:'Yesterday', icon:'✅', group:'Apartment share', groupColor:'#9B5C30', action:'Nicolas settled', name:'Balance settled', amount:142.30, time:'09:12', settled:true },
+      { id:5, day:'2 days ago', icon:'🏨', group:'Biarritz week-end', groupColor:'#0F81FF', action:'Marie added', name:'Hotel & Spa', amount:120.00, time:'18:55' },
+    ];
+
+    function ActivityScreen({ onTabChange }) {
+      const days = [...new Set(ACTIVITY.map(a => a.day))];
+      return (
+        <div style={{ minHeight:'100vh', background:C.offwhite, display:'flex', flexDirection:'column' }}>
+          <div style={{ height:18 }} />
+          <div className="anim-fadeSlideUp" style={{ padding:'0 16px 24px' }}>
+            <div style={{ height:60, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+              <TricountTitle size={22} color={C.charcoal} />
+              <button style={{ width:34, height:34, borderRadius:'50%', background:C.border, border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.stone} strokeWidth="2" strokeLinecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="10" y2="18"/></svg>
+              </button>
+            </div>
+            <p className="font-sans" style={{ fontSize:24, fontWeight:600, color:C.stone, marginBottom:12 }}>Recent</p>
+            <h1 className="font-display" style={{ fontSize:32, color:C.charcoal, margin:0 }}>Activity</h1>
+          </div>
+          <div style={{ flex:1, overflowY:'auto', padding:'0 18px', paddingBottom:130 }}>
+            {days.map(day => (
+              <div key={day} style={{ marginBottom:24 }} className="anim-fadeSlideUp">
+                <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:10 }}>
+                  <div style={{ flex:1, height:1, background:C.border }} />
+                  <span className="font-sans" style={{ fontSize:10, fontWeight:600, letterSpacing:'0.1em', textTransform:'uppercase', color:C.stone }}>{day}</span>
+                  <div style={{ flex:1, height:1, background:C.border }} />
+                </div>
+                <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                  {ACTIVITY.filter(a => a.day === day).map(a => (
+                    <div key={a.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 14px', background:C.card, borderRadius:16, boxShadow:'0 2px 10px rgba(0,0,0,0.05)', opacity: a.settled ? 0.75 : 1 }}>
+                      <div style={{ position:'relative', flexShrink:0 }}>
+                        <div style={{ width:42, height:42, borderRadius:13, background:a.groupColor+'22', display:'flex', alignItems:'center', justifyContent:'center', fontSize:20 }}>{a.icon}</div>
+                        <div style={{ position:'absolute', bottom:-2, right:-2, width:12, height:12, borderRadius:'50%', background:a.groupColor, border:'2px solid white' }} />
+                      </div>
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <p className="font-sans" style={{ fontSize:13, color:C.stone, margin:'0 0 1px' }}>{a.action}</p>
+                        <p className="font-sans" style={{ fontSize:14, fontWeight:600, color:C.charcoal, margin:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{a.name}</p>
+                        <p className="font-sans" style={{ fontSize:11, color:C.stone, margin:0 }}>{a.group}</p>
+                      </div>
+                      <div style={{ textAlign:'right', flexShrink:0 }}>
+                        <p className="font-sans" style={{ fontSize:15, fontWeight:700, color: a.settled ? C.primary : C.charcoal, margin:'0 0 2px' }}>{a.settled ? '✓ ' : ''}{eur(a.amount)}</p>
+                        <p className="font-sans" style={{ fontSize:11, color:C.stone }}>{a.time}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <BottomNav active="activity" onTabChange={onTabChange} />
+        </div>
+      );
+    }
+
+    /* ─── ProfileScreen ─── */
+    function ProfileScreen({ onTabChange }) {
+      const stats = [
+        { label:'Active groups', value:'2', icon:'⊞' },
+        { label:'Total spent', value:'1 582 €', icon:'💸' },
+        { label:'You owe', value:'35,20 €', icon:'↗️' },
+      ];
+      const settings = [
+        { section:'Preferences', items:[
+          { icon:'🌍', label:'Language', value:'English' },
+          { icon:'💶', label:'Default currency', value:'EUR €' },
+          { icon:'🔔', label:'Notifications', value:'On' },
+        ]},
+        { section:'Privacy', items:[
+          { icon:'🔒', label:'Data & privacy', value:'' },
+          { icon:'📤', label:'Export my data', value:'' },
+        ]},
+        { section:'About', items:[
+          { icon:'⭐', label:'Rate the app', value:'' },
+          { icon:'💬', label:'Contact us', value:'' },
+          { icon:'📄', label:'Terms of service', value:'v3.2' },
+        ]},
+      ];
+      return (
+        <div style={{ minHeight:'100vh', background:C.offwhite, display:'flex', flexDirection:'column' }}>
+          <div style={{ height:18 }} />
+          <div className="anim-fadeSlideUp" style={{ padding:'0 24px 24px', display:'flex', flexDirection:'column', alignItems:'center', textAlign:'center' }}>
+            <div style={{ position:'relative', marginBottom:14, marginTop:20 }}>
+              <div style={{ width:80, height:80, borderRadius:'50%', background:C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontSize:30, fontWeight:700, color:'white', fontFamily:'Inter', boxShadow:'0 8px 24px rgba(15,129,255,0.4)' }}>S</div>
+              <div style={{ position:'absolute', bottom:0, right:0, width:24, height:24, borderRadius:'50%', background:C.charcoal, border:'2px solid white', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </div>
+            </div>
+            <h2 className="font-display" style={{ fontSize:24, color:C.charcoal, margin:'0 0 4px' }}>Steven</h2>
+            <p className="font-sans" style={{ fontSize:13, color:C.stone, margin:'0 0 20px' }}>steven@email.com</p>
+            <div style={{ display:'flex', gap:10, width:'100%' }}>
+              {stats.map(s => (
+                <div key={s.label} style={{ flex:1, padding:'14px 8px', background:C.card, borderRadius:16, textAlign:'center', boxShadow:'0 2px 10px rgba(0,0,0,0.05)' }}>
+                  <p style={{ fontSize:20, margin:'0 0 4px' }}>{s.icon}</p>
+                  <p className="font-sans" style={{ fontSize:16, fontWeight:700, color:C.charcoal, margin:'0 0 2px' }}>{s.value}</p>
+                  <p className="font-sans" style={{ fontSize:10, color:C.stone, lineHeight:1.3 }}>{s.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ flex:1, overflowY:'auto', padding:'0 18px', paddingBottom:130 }}>
+            {settings.map(section => (
+              <div key={section.section} style={{ marginBottom:22 }} className="anim-fadeSlideUp">
+                <p className="font-sans" style={{ fontSize:11, fontWeight:600, letterSpacing:'0.1em', textTransform:'uppercase', color:C.stone, marginBottom:8, paddingLeft:4 }}>{section.section}</p>
+                <div style={{ background:C.card, borderRadius:18, overflow:'hidden', boxShadow:'0 2px 10px rgba(0,0,0,0.05)' }}>
+                  {section.items.map((item, i) => (
+                    <div key={item.label} style={{ display:'flex', alignItems:'center', gap:12, padding:'14px 16px', borderTop: i > 0 ? `1px solid ${C.border}` : 'none', cursor:'pointer' }}>
+                      <span style={{ fontSize:18, width:26, textAlign:'center' }}>{item.icon}</span>
+                      <span className="font-sans" style={{ flex:1, fontSize:14, color:C.charcoal }}>{item.label}</span>
+                      {item.value && <span className="font-sans" style={{ fontSize:13, color:C.stone }}>{item.value}</span>}
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.stone} strokeWidth="2" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <button className="font-sans" style={{ width:'100%', padding:15, borderRadius:16, border:'none', background:'#EBF3FF', color:C.primary, fontSize:14, fontWeight:600, cursor:'pointer', marginBottom:8 }}>
+              Sign out
+            </button>
+            <p className="font-sans" style={{ textAlign:'center', fontSize:11, color:C.stone }}>Tricount · version 4.0.0 ✦ Redesign</p>
+          </div>
+          <BottomNav active="profile" onTabChange={onTabChange} />
+        </div>
+      );
+    }
+
+    /* ─── CreateGroupScreen ─── */
+    const EMOJIS = ['🚗','🏠','🍝','✈️','🏖️','🎉','🏔️','🎸','🐾','🛶','🍷','🧳','⛷️','🌿','🎭','🏕️'];
+    const PALETTES = [
+      { label:'Ocean blue', grad:'#0F81FF' },
+      { label:'Deep forest', grad:'#2C4A3E' },
+      { label:'Burnt earth', grad:'#9B5C30' },
+      { label:'Starry night', grad:'#2D2D4E' },
+      { label:'Dusty rose', grad:'#C4647A' },
+      { label:'Golden ochre', grad:'#B8862A' },
+    ];
+    const SUGGESTED = ['Marie','Lucas','Thomas','Camille','Amina','Nicolas'];
+
+    function CreateGroupScreen({ onClose, onCreate }) {
+      const [step, setStep] = useState(1);
+      const [name, setName] = useState('');
+      const [emoji, setEmoji] = useState('✈️');
+      const [members, setMembers] = useState([]);
+      const [palette, setPalette] = useState(0);
+      const [newMember, setNewMember] = useState('');
+      const addMember = (m) => { if (m && !members.includes(m)) setMembers(p => [...p, m]); setNewMember(''); };
+      const removeMember = (m) => setMembers(p => p.filter(x => x !== m));
+      const canNext = step === 1 ? name.trim().length > 1 : true;
+      const progress = (step / 3) * 100;
+
+      return (
+        <div className="anim-slideUpFull" style={{ position:'fixed', inset:0, zIndex:300, background:C.offwhite, display:'flex', flexDirection:'column' }}>
+          <div style={{ height:52 }} />
+          <div style={{ display:'flex', alignItems:'center', padding:'0 20px 16px', gap:12 }}>
+            <button onClick={onClose} style={{ width:38, height:38, borderRadius:'50%', background:C.border, border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.charcoal} strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+            <div style={{ flex:1 }}>
+              <p className="font-sans" style={{ fontSize:11, fontWeight:600, letterSpacing:'0.1em', textTransform:'uppercase', color:C.stone, marginBottom:2 }}>Step {step} of 3</p>
+              <div style={{ height:3, background:C.border, borderRadius:4, overflow:'hidden' }}>
+                <div style={{ width:`${progress}%`, height:'100%', background:C.primary, borderRadius:4, transition:'width 0.4s ease' }} />
+              </div>
+            </div>
+          </div>
+          <div style={{ padding:'0 20px 20px' }}>
+            <div style={{ height:110, borderRadius:20, background:PALETTES[palette].grad, position:'relative', overflow:'hidden', display:'flex', alignItems:'flex-end', padding:'0 20px 16px', transition:'background 0.4s ease', boxShadow:'0 8px 28px rgba(0,0,0,0.18)' }}>
+              <div style={{ position:'absolute', top:14, left:18, fontSize:28 }}>{emoji}</div>
+              <div>
+                <h2 className="font-sans" style={{ fontSize:18, fontWeight:700, color:'white', margin:'0 0 2px' }}>{name || 'Group name…'}</h2>
+                <p className="font-sans" style={{ fontSize:11, color:'rgba(255,255,255,0.65)', margin:0 }}>{members.length > 0 ? `${members.length + 1} people · ` : ''}Preview</p>
+              </div>
+            </div>
+          </div>
+          <div style={{ flex:1, overflowY:'auto', padding:'0 20px', paddingBottom:24 }}>
+            {step === 1 && (
+              <div className="anim-fadeSlideUp">
+                <h2 className="font-display" style={{ fontSize:24, color:C.charcoal, marginBottom:6 }}>Name your group</h2>
+                <p className="font-sans" style={{ fontSize:13, color:C.stone, marginBottom:20 }}>Pick an emoji and a name.</p>
+                <div style={{ position:'relative', marginBottom:20 }}>
+                  <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Weekend in Porto" maxLength={40} className="font-sans" style={{ width:'100%', padding:'16px 50px 16px 16px', borderRadius:14, border:`1.5px solid ${C.border}`, background:C.card, fontSize:15, color:C.charcoal, outline:'none', boxSizing:'border-box', fontFamily:'Inter' }} />
+                  <span style={{ position:'absolute', right:14, top:'50%', transform:'translateY(-50%)', fontSize:11, color:C.stone }}>{name.length}/40</span>
+                </div>
+                <p className="font-sans" style={{ fontSize:12, fontWeight:600, color:C.stone, letterSpacing:'0.06em', textTransform:'uppercase', marginBottom:10 }}>Icon</p>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(8,1fr)', gap:8 }}>
+                  {EMOJIS.map(e => (
+                    <button key={e} onClick={() => setEmoji(e)} style={{ width:'100%', aspectRatio:'1', borderRadius:12, border:'none', cursor:'pointer', fontSize:22, background: emoji===e ? C.primary+'22' : C.card, outline: emoji===e ? `2px solid ${C.primary}` : '2px solid transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>{e}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {step === 2 && (
+              <div className="anim-fadeSlideUp">
+                <h2 className="font-display" style={{ fontSize:24, color:C.charcoal, marginBottom:6 }}>Who's coming along?</h2>
+                <p className="font-sans" style={{ fontSize:13, color:C.stone, marginBottom:20 }}>Add group members.</p>
+                <div style={{ display:'flex', gap:10, marginBottom:16 }}>
+                  <input value={newMember} onChange={e => setNewMember(e.target.value)} onKeyDown={e => e.key==='Enter' && addMember(newMember)} placeholder="Name or email…" className="font-sans" style={{ flex:1, padding:'14px 16px', borderRadius:14, border:`1.5px solid ${C.border}`, background:C.card, fontSize:14, color:C.charcoal, outline:'none', fontFamily:'Inter' }} />
+                  <button onClick={() => addMember(newMember)} style={{ padding:'0 18px', borderRadius:14, background:C.primary, border:'none', cursor:'pointer', color:'white', fontWeight:600, fontSize:14, fontFamily:'Inter' }}>+</button>
+                </div>
+                <p className="font-sans" style={{ fontSize:11, fontWeight:600, color:C.stone, letterSpacing:'0.06em', textTransform:'uppercase', marginBottom:10 }}>Recent contacts</p>
+                <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginBottom:20 }}>
+                  {SUGGESTED.filter(s => !members.includes(s)).map(s => (
+                    <button key={s} onClick={() => addMember(s)} style={{ padding:'8px 14px', borderRadius:20, border:`1.5px solid ${C.border}`, background:C.card, fontSize:13, color:C.charcoal, cursor:'pointer', fontFamily:'Inter', display:'flex', alignItems:'center', gap:6 }}>
+                      <div style={{ width:20, height:20, borderRadius:'50%', background:C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontSize:10, color:'white', fontWeight:700 }}>{s[0]}</div>{s}
+                    </button>
+                  ))}
+                </div>
+                {members.length > 0 && (
+                  <>
+                    <p className="font-sans" style={{ fontSize:11, fontWeight:600, color:C.stone, letterSpacing:'0.06em', textTransform:'uppercase', marginBottom:10 }}>Added ({members.length})</p>
+                    <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                      {members.map(m => (
+                        <div key={m} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 14px', background:C.card, borderRadius:14, boxShadow:'0 1px 6px rgba(0,0,0,0.05)' }}>
+                          <div style={{ width:34, height:34, borderRadius:'50%', background:C.primary, display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:700, color:'white' }}>{m[0]}</div>
+                          <span className="font-sans" style={{ flex:1, fontSize:14, color:C.charcoal }}>{m}</span>
+                          <button onClick={() => removeMember(m)} style={{ background:'none', border:'none', cursor:'pointer', color:C.stone, fontSize:18 }}>×</button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            {step === 3 && (
+              <div className="anim-fadeSlideUp">
+                <h2 className="font-display" style={{ fontSize:24, color:C.charcoal, marginBottom:6 }}>Pick a vibe</h2>
+                <p className="font-sans" style={{ fontSize:13, color:C.stone, marginBottom:20 }}>Each group gets its own color.</p>
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+                  {PALETTES.map((p, i) => (
+                    <button key={i} onClick={() => setPalette(i)} style={{ borderRadius:16, overflow:'hidden', border:'none', cursor:'pointer', padding:0, outline: palette===i ? `3px solid ${C.primary}` : '3px solid transparent' }}>
+                      <div style={{ height:70, background:p.grad, position:'relative' }}>
+                        {palette===i && <div style={{ position:'absolute', top:8, right:8, width:20, height:20, borderRadius:'50%', background:C.primary, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>}
+                      </div>
+                      <div style={{ padding:'8px 10px', background:C.card }}><p className="font-sans" style={{ fontSize:12, color:C.charcoal, margin:0, textAlign:'left' }}>{p.label}</p></div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div style={{ padding:'12px 20px 36px', background:C.offwhite, borderTop:`1px solid ${C.border}` }}>
+            {step < 3 ? (
+              <button onClick={() => canNext && setStep(s => s+1)} className="font-sans" style={{ width:'100%', padding:16, borderRadius:16, background: canNext ? C.primary : C.border, color: canNext ? 'white' : C.stone, fontSize:15, fontWeight:600, border:'none', cursor: canNext ? 'pointer' : 'default', boxShadow: canNext ? '0 6px 20px rgba(15,129,255,0.35)' : 'none' }}>
+                Continue →
+              </button>
+            ) : (
+              <button onClick={() => onCreate({ name, emoji, color:PALETTES[palette].grad, members, totalSpent:0, lastActivity:'now', subtitle:'New group', settled:false, avatars:members.map(m=>m[0]), expenses:[] })} className="font-sans" style={{ width:'100%', padding:16, borderRadius:16, background:C.primary, color:'white', fontSize:15, fontWeight:600, border:'none', cursor:'pointer', boxShadow:'0 6px 20px rgba(15,129,255,0.4)' }}>
+                ✦ Create group
+              </button>
+            )}
+            {step > 1 && <button onClick={() => setStep(s => s-1)} className="font-sans" style={{ width:'100%', marginTop:10, padding:12, background:'none', border:'none', color:C.stone, fontSize:13, cursor:'pointer' }}>← Back</button>}
+          </div>
+        </div>
+      );
+    }
+
+    /* ─── ReceiptScannerScreen ─── */
+    const RECEIPT_ITEMS_DATA = [
+      { id:'r1', icon:'🍕', name:'Pizza Margherita', amount:12.00 },
+      { id:'r2', icon:'🍷', name:'Red wine', amount:18.00 },
+      { id:'r3', icon:'🥗', name:'Caesar salad', amount:9.00 },
+      { id:'r4', icon:'🍰', name:'Tiramisu', amount:7.50 },
+      { id:'r5', icon:'💧', name:'Water', amount:3.00 },
+    ];
+
+    function ReceiptScannerScreen({ onClose, onValidate }) {
+      const [phase, setPhase] = useState('camera');
+      const [items, setItems] = useState(RECEIPT_ITEMS_DATA.map(i => ({...i, removed:false, assigned:[]})));
+      const [showItems, setShowItems] = useState(false);
+      const handleScan = () => { setPhase('scanning'); setTimeout(() => { setPhase('items'); setTimeout(() => setShowItems(true), 100); }, 1800); };
+      const toggleAssign = (itemId, mi) => { setItems(prev => prev.map(item => item.id !== itemId ? item : {...item, assigned: item.assigned.includes(mi) ? item.assigned.filter(a=>a!==mi) : [...item.assigned, mi]})); };
+      const toggleRemove = (itemId) => { setItems(prev => prev.map(item => item.id === itemId ? {...item, removed:!item.removed} : item)); };
+      const personTotals = {};
+      MEMBERS_LIST.forEach(m => { personTotals[m.initial] = 0; });
+      items.forEach(item => { if (item.removed || item.assigned.length === 0) return; const share = item.amount / item.assigned.length; item.assigned.forEach(a => { personTotals[a] = (personTotals[a]||0) + share; }); });
+      const activeTotal = items.filter(i => !i.removed).reduce((s,i) => s+i.amount, 0);
+      const overlayBase = { position:'fixed', top:0, bottom:0, left:0, right:0, zIndex:400, background:C.offwhite };
+
+      if (phase === 'camera') return (
+        <div className="anim-slideUpFull" style={{...overlayBase, display:'flex', flexDirection:'column', alignItems:'center'}}>
+          <div style={{ width:'100%', padding:'52px 20px 0', display:'flex', justifyContent:'flex-start' }}>
+            <button onClick={onClose} style={{ width:38, height:38, borderRadius:'50%', background:C.border, border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.charcoal} strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div style={{ textAlign:'center', marginTop:30, marginBottom:30 }}>
+            <p className="font-sans" style={{ fontSize:10, fontWeight:600, letterSpacing:'0.14em', textTransform:'uppercase', color:C.primary, marginBottom:6 }}>AI Scanner</p>
+            <h2 className="font-display" style={{ fontSize:26, color:C.charcoal, margin:0 }}>Scan your receipt</h2>
+            <p className="font-sans" style={{ fontSize:13, color:C.stone, marginTop:8, lineHeight:1.5 }}>Place the receipt in the frame<br/>and AI will extract each item.</p>
+          </div>
+          <div className="scan-frame-pulse" style={{ width:280, height:340, borderRadius:24, position:'relative', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:40 }}>
+            <div style={{ position:'absolute', inset:0, borderRadius:24, background:'rgba(15,129,255,0.05)', border:`2px dashed ${C.border}` }} />
+            {[{t:0,l:0},{t:0,r:0},{b:0,l:0},{b:0,r:0}].map((pos, i) => (
+              <div key={i} className="corner-pulse" style={{ position:'absolute', top:pos.t!==undefined?-1:'auto', bottom:pos.b!==undefined?-1:'auto', left:pos.l!==undefined?-1:'auto', right:pos.r!==undefined?-1:'auto', width:28, height:28, borderTop:pos.t!==undefined?`3px solid ${C.primary}`:'none', borderBottom:pos.b!==undefined?`3px solid ${C.primary}`:'none', borderLeft:pos.l!==undefined?`3px solid ${C.primary}`:'none', borderRight:pos.r!==undefined?`3px solid ${C.primary}`:'none', borderRadius:pos.t!==undefined&&pos.l!==undefined?'12px 0 0 0':pos.t!==undefined&&pos.r!==undefined?'0 12px 0 0':pos.b!==undefined&&pos.l!==undefined?'0 0 0 12px':'0 0 12px 0', animationDelay:`${i*0.15}s` }} />
+            ))}
+            <div style={{ textAlign:'center', zIndex:1 }}><span style={{ fontSize:48, display:'block', marginBottom:10 }}>🧾</span><p className="font-sans" style={{ fontSize:12, color:C.stone }}>Receipt</p></div>
+          </div>
+          <button onClick={handleScan} className="font-sans" style={{ padding:'16px 48px', borderRadius:20, background:C.primary, color:'white', fontSize:15, fontWeight:600, border:'none', cursor:'pointer', boxShadow:'0 8px 28px rgba(15,129,255,0.45)', display:'flex', alignItems:'center', gap:10 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Scan receipt
+          </button>
+        </div>
+      );
+
+      if (phase === 'scanning') return (
+        <div style={{...overlayBase, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center'}}>
+          <div style={{ position:'absolute', top:'30%', left:'50%', transform:'translate(-50%,-50%)', width:220, height:220, borderRadius:'50%', background:C.primary, filter:'blur(80px)', opacity:0.12, pointerEvents:'none' }} />
+          <div className="scan-glow" style={{ width:280, height:340, borderRadius:24, position:'relative', background:'rgba(15,129,255,0.06)', border:`2px solid ${C.primary}44`, overflow:'hidden' }}>
+            <div className="scan-line-move" style={{ position:'absolute', left:12, right:12, height:3, background:C.primary, borderRadius:2, boxShadow:`0 0 20px 6px ${C.primary}55` }} />
+            <div className="receipt-shimmer" style={{ position:'absolute', inset:0 }} />
+            <div style={{ position:'absolute', inset:24, display:'flex', flexDirection:'column', gap:14, paddingTop:20 }}>
+              {[0.7,0.5,0.85,0.6,0.45,0.75,0.4].map((w,i) => (<div key={i} style={{ height:8, borderRadius:4, background:C.primary+'18', width:`${w*100}%`, opacity:0, animation:`fadeIn 0.3s ease ${0.3+i*0.15}s forwards` }} />))}
+            </div>
+          </div>
+          <div style={{ marginTop:28, textAlign:'center' }}>
+            <p className="font-sans" style={{ fontSize:14, fontWeight:500, color:C.stone, display:'flex', alignItems:'center', gap:8 }}>
+              <span style={{ display:'inline-block', width:8, height:8, borderRadius:'50%', background:C.primary, animation:'scanPulse 1s ease-in-out infinite' }} />Reading…
+            </p>
+            <p className="font-sans" style={{ fontSize:11, color:C.stone+'88', marginTop:4 }}>AI is analyzing your receipt</p>
+          </div>
+        </div>
+      );
+
+      return (
+        <div style={{...overlayBase, display:'flex', flexDirection:'column'}}>
+          <div style={{ flexShrink:0 }}>
+            <div style={{ height:52 }} />
+            <div style={{ display:'flex', alignItems:'center', padding:'0 20px 14px', gap:12 }}>
+              <button onClick={onClose} style={{ width:38, height:38, borderRadius:'50%', background:C.border, border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.charcoal} strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+              <div>
+                <p className="font-sans" style={{ fontSize:11, fontWeight:600, letterSpacing:'0.1em', textTransform:'uppercase', color:C.primary, marginBottom:2 }}>AI Scanner</p>
+                <h2 className="font-display" style={{ fontSize:20, color:C.charcoal, margin:0 }}>Items detected</h2>
+              </div>
+            </div>
+            <div style={{ margin:'0 20px 14px', padding:'12px 16px', background:`${C.primary}10`, borderRadius:14, display:'flex', alignItems:'center', justifyContent:'space-between', border:`1px solid ${C.primary}22` }}>
+              <span className="font-sans" style={{ fontSize:12, color:C.stone }}>Receipt total</span>
+              <span className="font-amount" style={{ fontSize:20, color:C.charcoal }}>{eur(activeTotal)}</span>
+            </div>
+          </div>
+          <div style={{ flex:1, overflowY:'auto', padding:'0 18px', paddingBottom:200 }}>
+            {items.map((item, idx) => (
+              <div key={item.id} style={{ marginBottom:10, opacity:showItems?1:0, transform:showItems?'translateY(0)':'translateY(16px)', transition:`opacity 0.4s ease ${idx*0.1}s, transform 0.4s ease ${idx*0.1}s` }}>
+                <div style={{ padding:'14px 14px 10px', background:item.removed?'#F5F0EA':C.card, borderRadius:16, boxShadow:item.removed?'none':'0 2px 10px rgba(0,0,0,0.05)', opacity:item.removed?0.5:1, position:'relative', overflow:'hidden' }}>
+                  {item.removed && <div style={{ position:'absolute', top:'50%', left:14, right:50, height:1.5, background:C.rust+'88', transform:'translateY(-50%)' }} />}
+                  <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:10 }}>
+                    <span style={{ fontSize:24, flexShrink:0, filter:item.removed?'grayscale(1)':'none' }}>{item.icon}</span>
+                    <div style={{ flex:1 }}><p className="font-sans" style={{ fontSize:14, fontWeight:500, color:item.removed?C.stone:C.charcoal, margin:0, textDecoration:item.removed?'line-through':'none' }}>{item.name}</p></div>
+                    <p className="font-sans" style={{ fontSize:16, fontWeight:700, color:item.removed?C.stone:C.charcoal, flexShrink:0 }}>{eur(item.amount)}</p>
+                    <button onClick={() => toggleRemove(item.id)} style={{ width:30, height:30, borderRadius:10, background:item.removed?C.rust+'18':C.offwhite, border:'none', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={item.removed?C.rust:C.stone} strokeWidth="2" strokeLinecap="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                  </div>
+                  {!item.removed && (
+                    <div style={{ display:'flex', gap:6, paddingLeft:36 }}>
+                      {MEMBERS_LIST.map(m => {
+                        const isOn = item.assigned.includes(m.initial);
+                        return (
+                          <button key={m.initial} onClick={() => toggleAssign(item.id, m.initial)} style={{ width:30, height:30, borderRadius:'50%', background:isOn?C.primary:C.offwhite, border:isOn?`2px solid ${C.primary}`:`1.5px solid ${C.border}`, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:700, color:isOn?'white':C.stone, transition:'all 0.2s', transform:isOn?'scale(1.08)':'scale(1)' }}>{m.initial}</button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ position:'fixed', bottom:0, left:'50%', transform:'translateX(-50%)', width:390, padding:'0 16px 30px', background:'rgba(250,247,242,0.97)', zIndex:10 }}>
+            <div style={{ display:'flex', gap:6, justifyContent:'center', padding:'12px 14px', background:C.card, borderRadius:16, boxShadow:'0 4px 20px rgba(0,0,0,0.08)', marginBottom:10 }}>
+              {MEMBERS_LIST.map(m => { const t = personTotals[m.initial]||0; return (
+                <div key={m.initial} style={{ flex:1, textAlign:'center' }}>
+                  <div style={{ width:32, height:32, borderRadius:'50%', margin:'0 auto 4px', background:t>0?C.primary:C.offwhite, border:t>0?'none':`1.5px solid ${C.border}`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:700, color:t>0?'white':C.stone }}>{m.initial}</div>
+                  <p className="font-sans" style={{ fontSize:11, fontWeight:700, margin:0, color:t>0?C.charcoal:C.stone }}>{t>0?eur(t):'–'}</p>
+                  <p className="font-sans" style={{ fontSize:9, color:C.stone, margin:'1px 0 0' }}>{m.name.slice(0,5)}</p>
+                </div>
+              ); })}
+            </div>
+            <button onClick={onValidate} className="font-sans" style={{ width:'100%', padding:16, borderRadius:16, background:C.primary, color:'white', fontSize:15, fontWeight:600, border:'none', cursor:'pointer', boxShadow:'0 6px 24px rgba(15,129,255,0.4)', display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Confirm expense
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ─── App ─── */
+    function App() {
+      const [screen, setScreen] = useState('home');
+      const [activeTab, setActiveTab] = useState('groups');
+      const [group, setGroup] = useState(null);
+      const [showCreate, setShowCreate] = useState(false);
+      const [showScanner, setShowScanner] = useState(false);
+      const [showStory, setShowStory] = useState(false);
+      const [groups, setGroups] = useState(GROUPS);
+
+      const handleTabChange = (tab) => {
+        setActiveTab(tab);
+        if (tab === 'groups') setScreen('home');
+        else if (tab === 'activity') setScreen('activity');
+        else if (tab === 'profile') setScreen('profile');
+      };
+
+      const handleCreate = (newGroup) => {
+        setGroups(prev => [{ ...newGroup, id:'new-'+Date.now(), members:newGroup.members.length+1 }, ...prev]);
+        setShowCreate(false); setActiveTab('groups'); setScreen('home');
+      };
+
+      return (
+        <div style={{ position:'relative' }}>
+          {screen === 'home' && <HomeScreen groups={groups} onGroupSelect={g => { setGroup(g); setScreen('detail'); }} onCreateGroup={() => setShowCreate(true)} onTabChange={handleTabChange} />}
+          {screen === 'activity' && <ActivityScreen onTabChange={handleTabChange} />}
+          {screen === 'profile' && <ProfileScreen onTabChange={handleTabChange} />}
+          {screen === 'detail' && group && <GroupDetailScreen group={group} onBack={() => { setScreen('home'); setActiveTab('groups'); }} onStory={() => setShowStory(true)} onScanReceipt={() => setShowScanner(true)} />}
+          {showCreate && <CreateGroupScreen onClose={() => setShowCreate(false)} onCreate={handleCreate} />}
+          {showScanner && <ReceiptScannerScreen onClose={() => setShowScanner(false)} onValidate={() => setShowScanner(false)} />}
+          {showStory && group && <StoryScreen group={group} onClose={() => setShowStory(false)} />}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
